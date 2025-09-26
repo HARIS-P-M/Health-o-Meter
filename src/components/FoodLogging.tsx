@@ -3,13 +3,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Clock, Utensils } from 'lucide-react';
+import { Plus, Clock, Utensils, Mic } from 'lucide-react';
 import { useFoodLogs } from '@/hooks/useFoodLogs';
 import { cn } from '@/lib/utils';
+import { VoiceRecognition } from '@/components/VoiceRecognition';
 
 export function FoodLogging() {
   const [foodInput, setFoodInput] = useState('');
   const [selectedMeal, setSelectedMeal] = useState<'morning' | 'afternoon' | 'evening' | null>(null);
+  const [isListening, setIsListening] = useState(false);
   const { logFood, getCurrentMealType, hasPeriodLogs } = useFoodLogs();
 
   const getCurrentHour = () => new Date().getHours();
@@ -105,22 +107,53 @@ export function FoodLogging() {
           })}
         </div>
 
-        {/* Food Input */}
-        <div className="flex gap-2">
-          <Input
-            placeholder="🍎 Enter food name..."
-            value={foodInput}
-            onChange={(e) => setFoodInput(e.target.value)}
-            onKeyPress={(e) => e.key === 'Enter' && handleLogFood()}
-            className="flex-1"
-          />
-          <Button 
-            onClick={handleLogFood}
-            disabled={!foodInput.trim()}
-            size="sm"
-          >
-            <Plus className="w-4 h-4" />
-          </Button>
+        {/* Food Input with Voice Recognition */}
+        <div className="space-y-2">
+          <div className="flex gap-2 relative">
+            <Input
+              placeholder={isListening ? "🎤 Listening..." : "🍎 Enter food name or use voice..."}
+              value={foodInput}
+              onChange={(e) => setFoodInput(e.target.value)}
+              onKeyPress={(e) => e.key === 'Enter' && handleLogFood()}
+              className={cn(
+                "flex-1",
+                isListening && "border-primary animate-pulse bg-primary/5"
+              )}
+              disabled={isListening}
+            />
+            <VoiceRecognition 
+              onResult={(result) => {
+                if (result.transcript) {
+                  setFoodInput(result.transcript);
+                  if (result.mealType) {
+                    setSelectedMeal(result.mealType);
+                  }
+                }
+              }}
+              isListening={isListening}
+              setIsListening={setIsListening}
+              disabled={!!foodInput.trim()}
+            />
+            <Button 
+              onClick={handleLogFood}
+              disabled={!foodInput.trim()}
+              size="sm"
+              className="bg-primary hover:bg-primary/80"
+            >
+              <Plus className="w-4 h-4" />
+            </Button>
+          </div>
+          
+          {isListening && (
+            <p className="text-xs text-primary animate-pulse flex items-center gap-1">
+              <Mic className="w-3 h-3" /> Listening... Say what you ate, like "I had oatmeal for breakfast"
+            </p>
+          )}
+          
+          {/* Fallback option if voice recognition fails */}
+          <p className="text-xs text-muted-foreground mt-1">
+            If voice isn't working, you can type your meal directly in the input field above.
+          </p>
         </div>
 
         {/* Current Time Indicator */}
@@ -133,9 +166,16 @@ export function FoodLogging() {
         </div>
 
         {/* Tips */}
-        <div className="text-xs text-muted-foreground bg-muted/50 p-3 rounded-lg">
-          💡 <strong>Pro tip:</strong> Morning button works 6AM-12PM, Afternoon 12PM-5PM, Evening after 5PM. 
-          Buttons turn off after logging! You can always override by selecting a different meal time.
+        <div className="text-xs text-muted-foreground bg-muted/50 p-3 rounded-lg space-y-2">
+          <p>
+            💡 <strong>Voice recognition tips:</strong> 
+          </p>
+          <ul className="list-disc pl-4 space-y-1">
+            <li>Click the <Mic className="inline w-3 h-3" /> button and <strong>allow microphone access</strong> when prompted</li>
+            <li>Speak clearly and say phrases like "<em>I ate oatmeal for breakfast</em>" or "<em>I had pizza for dinner</em>"</li>
+            <li>If it's not working, try using Chrome or Edge browser for better compatibility</li>
+            <li>You can always type your meal manually if voice recognition isn't working</li>
+          </ul>
         </div>
       </CardContent>
     </Card>

@@ -1,0 +1,169 @@
+// Smart API Configuration for Gemini AI
+// This file automatically detects and uses the correct port for the Gemini AI Flask server
+
+import axios from 'axios';
+
+// Default ports to try (in order of preference)
+const API_PORTS = [5050, 5051, 5052, 5053, 5054, 5055];
+const EXPRESS_API_BASE_URL = (import.meta as any).env?.VITE_API_BASE_URL || 'http://localhost:5000/api';
+
+// Function to detect which port the AI server is running on
+const detectAIServerPort = async (): Promise<string> => {
+  // Just use a fixed port for now - no detection
+  console.log('Using fixed port 5051 for Flask server');
+  return 'http://localhost:5051';
+  
+  /* Disabled auto-detection due to CORS issues
+  // Try to read from the port file first (most reliable)
+  try {
+    const response = await fetch('/ai_server_port.txt');
+    if (response.ok) {
+      const port = await response.text();
+      console.log(`Found AI server port from file: ${port}`);
+      return `http://localhost:${port}`;
+    }
+  } catch (error) {
+    console.log('Could not read port file, trying health checks');
+  }
+
+  // Try health checks on each potential port
+  for (const port of API_PORTS) {
+    try {
+      console.log(`Checking if AI server is running on port ${port}...`);
+      const response = await axios.get(`http://localhost:${port}/health`, { timeout: 500 });
+      if (response.data?.status === 'ok') {
+        console.log(`AI server detected on port ${port}`);
+        return `http://localhost:${port}`;
+      }
+    } catch (error) {
+      // Port not responding, try next one
+    }
+  }
+
+  // If all else fails, return the default
+  console.log('Could not detect AI server, using default port 5050');
+  return 'http://localhost:5050';
+  */
+};
+
+// Check if both servers are running and accessible
+export const checkServerConnectivity = async (): Promise<{
+  aiServer: boolean;
+  backendServer: boolean;
+  message?: string;
+}> => {
+  try {
+    // Check Flask AI server
+    const aiBaseUrl = await getAIBaseUrl();
+    const aiResponse = await axios.get(`${aiBaseUrl}/health`, { 
+      timeout: 2000,
+      headers: { 'Accept': 'application/json' }
+    }).catch(() => null);
+    
+    // Check Node.js backend
+    const backendResponse = await axios.get(`${EXPRESS_API_BASE_URL}/health`, { 
+      timeout: 2000,
+      headers: { 'Accept': 'application/json' } 
+    }).catch(() => null);
+    
+    return {
+      aiServer: !!aiResponse,
+      backendServer: !!backendResponse,
+      message: !aiResponse ? "AI Server not accessible" : 
+               !backendResponse ? "Backend Server not accessible" : undefined
+    };
+  } catch (error) {
+    console.error("Error checking server connectivity:", error);
+    return {
+      aiServer: false,
+      backendServer: false,
+      message: "Failed to check server connectivity"
+    };
+  }
+};
+
+// Public API interface
+let aiBaseUrl: string | null = null;
+
+export const getAIBaseUrl = async (): Promise<string> => {
+  if (!aiBaseUrl) {
+    aiBaseUrl = await detectAIServerPort();
+  }
+  return aiBaseUrl;
+};
+
+// Retry helper function
+const withRetry = async <T>(
+  fn: () => Promise<T>, 
+  retries = 2, 
+  delay = 500
+): Promise<T> => {
+  try {
+    return await fn();
+  } catch (error) {
+    if (retries <= 0) throw error;
+    
+    console.log(`Retrying operation after ${delay}ms... (${retries} attempts left)`);
+    await new Promise(resolve => setTimeout(resolve, delay));
+    return withRetry(fn, retries - 1, delay * 1.5);
+  }
+};
+
+export const getHealthAdvice = async (query: string, type: string = 'general'): Promise<any> => {
+  // First check connectivity
+  const connectivity = await checkServerConnectivity();
+  if (!connectivity.aiServer) {
+    console.error('AI server not accessible');
+    throw new Error('AI_SERVER_UNAVAILABLE');
+  }
+  
+  try {
+    // Use retry logic for better reliability
+    return await withRetry(async () => {
+      const baseUrl = await getAIBaseUrl();
+      const response = await axios.post(
+        `${baseUrl}/api/ai/health-advice`,
+        { query, type },
+        { 
+          timeout: 15000,
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+          }
+        }
+      );
+      
+      // Handle different response formats
+      if (response.data) {
+        // Return full response object to access more properties
+        return response.data;
+      } else {
+        throw new Error('Invalid response from AI server');
+      }
+    });
+  } catch (error: any) {
+    console.error('AI API error:', error);
+    
+    // Provide more specific error types
+    if (error.message === 'AI_SERVER_UNAVAILABLE') {
+      throw error;
+    }
+    
+    // Check for quota errors specifically
+    if (error.response && error.response.status === 429) {
+      console.warn('AI API quota exceeded, using fallback content');
+      // Return a special error that indicates quota exceeded
+      throw new Error('QUOTA_EXCEEDED');
+    }
+    
+    // Handle network connectivity issues
+    if (error.code === 'ECONNREFUSED' || 
+        error.message?.includes('Network Error') || 
+        !navigator.onLine) {
+      console.warn('Network connectivity issue detected');
+      throw new Error('NETWORK_ERROR');
+    }
+    
+    throw error;
+  }
+};

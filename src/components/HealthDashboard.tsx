@@ -2,44 +2,107 @@ import { HealthBattery } from "./HealthBattery";
 import { HealthBadges } from "./HealthBadges";
 import { FoodLog } from "./FoodLog";
 import { FoodLogging } from "./FoodLogging";
-import { ConditionAlert } from "./ConditionAlert";
+import ConditionAlert from "./ConditionAlert";
+import UserPointsWidget from "./UserPointsWidget";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Plus, Sparkles, Calendar, BarChart3 } from "lucide-react";
+import { Sparkles, Calendar, BarChart3 } from "lucide-react";
 import { useFoodLogs } from "@/hooks/useFoodLogs";
-
-interface HealthData {
-  morning: number;
-  afternoon: number;
-  night: number;
-  daily: number;
-  streak: number;
-  badges: Array<{ type: 'gold' | 'silver' | 'bronze'; name: string; earned: boolean }>;
-}
-
-const mockHealthData: HealthData = {
-  morning: 85,
-  afternoon: 65,
-  night: 40,
-  daily: 63,
-  streak: 3,
-  badges: [
-    { type: 'gold', name: 'Health Streak Master', earned: true },
-    { type: 'silver', name: 'Balanced Eater', earned: true },
-    { type: 'bronze', name: 'Hydration Hero', earned: false },
-  ]
-};
+import { useRealtimePoints } from "@/hooks/useRealtimePoints";
+import { useUserHealthMetrics } from "@/lib/user-points";
+import { useEffect, useState } from "react";
+import { profileAPI } from "@/lib/api";
+import { HydrationTracker } from "./HydrationTracker";
+import AISuggestions from "./AISuggestions";
+import { QuickActions } from "./QuickActions";
 
 export function HealthDashboard() {
   const { getDailyScore, getPeriodScore, getTodaysFoodLogs } = useFoodLogs();
+  const { getPointsBreakdown } = useRealtimePoints();
+  const { calculateUserPoints } = useUserHealthMetrics();
   const todayLogs = getTodaysFoodLogs();
+  const [hydrationBoost, setHydrationBoost] = useState<number>(0);
+  const [hydrationLabel, setHydrationLabel] = useState<string>("");
+  const [fatigue, setFatigue] = useState<number>(10);
+  const [sleepHrs, setSleepHrs] = useState<number>(7);
+  const [workoutMin, setWorkoutMin] = useState<number>(0);
+  const [hydrationPct, setHydrationPct] = useState<number>(0);
+
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const res = await profileAPI.get();
+        const data = res.data as any;
+        const target = data.hydration_target_glasses ?? 8;
+        const progress = data.hydration_progress_glasses ?? 0;
+        const pct = Math.min(1, (progress / Math.max(1, target)));
+        const boost = Math.round(pct * 10); // up to +10
+        setHydrationBoost(boost);
+        setHydrationLabel(`${progress}/${target} water (+${boost})`);
+        setHydrationPct(Math.round(pct * 100));
+        // additional fields
+        setFatigue(Number(data.fatigue ?? 10));
+        setSleepHrs(Number(data.last_sleep_hours ?? 7));
+        setWorkoutMin(Number(data.last_workout_minutes ?? 0));
+      } catch {
+        setHydrationBoost(0);
+        setHydrationLabel("");
+        setHydrationPct(0);
+      }
+    };
+    fetchProfile();
+
+    const onProfileUpdated = () => fetchProfile();
+    window.addEventListener('profile:updated', onProfileUpdated as any);
+    return () => window.removeEventListener('profile:updated', onProfileUpdated as any);
+  }, []);
+  
+  // Get real calculated points and convert to percentage scale for display
+  const userPointsData = calculateUserPoints();
+  const pointsBreakdown = getPointsBreakdown();
+  
+  console.log("🔍 HealthDashboard: UserPointsData:", userPointsData);
+  console.log("🔍 HealthDashboard: PointsBreakdown:", pointsBreakdown);
+  
+  // Convert points to 0-100 scale for better display
+  const convertPointsToPercentage = (points: number) => {
+    // Assuming max realistic daily points is around 150-200, convert to 0-100 scale
+    return Math.min(100, Math.max(0, Math.round((points / 150) * 100)));
+  };
+  
+  // Calculate weekly average based on past 7 days of data
+  const calculateWeeklyAverage = () => {
+    const weeklyProgress = userPointsData.weeklyProgress || [];
+    if (weeklyProgress.length === 0) {
+      return convertPointsToPercentage(userPointsData.totalPoints);
+    }
+    
+    const averagePoints = weeklyProgress.reduce((sum, points) => sum + points, 0) / weeklyProgress.length;
+    return convertPointsToPercentage(averagePoints);
+  };
+  
+  // Calculate period scores based on meal types from point breakdown
+  const calculatePeriodScore = (period: 'morning' | 'afternoon' | 'evening') => {
+    const periodLogs = todayLogs.filter(log => log.meal_type === period);
+    if (periodLogs.length === 0) return 0;
+    
+    // Use the same point calculation logic but for period-specific data
+    const average = periodLogs.reduce((sum, log) => sum + log.health_score, 0) / periodLogs.length;
+    return Math.round(average);
+  };
   
   const data = {
-    ...mockHealthData,
-    morning: getPeriodScore('morning') || mockHealthData.morning,
-    afternoon: getPeriodScore('afternoon') || mockHealthData.afternoon,
-    night: getPeriodScore('evening') || mockHealthData.night,
-    daily: getDailyScore() || mockHealthData.daily,
+    morning: calculatePeriodScore('morning'),
+    afternoon: calculatePeriodScore('afternoon'),
+    night: calculatePeriodScore('evening'),
+    daily: convertPointsToPercentage(userPointsData.totalPoints),
+    weeklyAverage: calculateWeeklyAverage(),
+    streak: pointsBreakdown?.streak || userPointsData.streak || 0,
+    badges: (userPointsData.badges || []).map(badge => ({
+      type: 'gold' as const,
+      name: badge,
+      earned: true
+    })),
   };
 
   return (
@@ -82,6 +145,9 @@ export function HealthDashboard() {
         />
       </div>
 
+      {/* User Points Widget */}
+      <UserPointsWidget />
+
       {/* Badges & Achievements */}
       <HealthBadges badges={data.badges} streak={data.streak} />
 
@@ -112,9 +178,14 @@ export function HealthDashboard() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
+            <HydrationTracker />
+            <QuickActions />
             <Button variant="outline" className="w-full justify-start">
               <BarChart3 className="w-4 h-4 mr-2" />
               Daily Score: {data.daily}% 
+              <span className="ml-2 text-xs text-muted-foreground">
+                • {userPointsData.totalPoints} pts
+              </span>
               {todayLogs.length > 0 && (
                 <span className="ml-auto text-sm text-muted-foreground">
                   {todayLogs.length} meals logged
@@ -124,9 +195,9 @@ export function HealthDashboard() {
             
             <Button variant="outline" className="w-full justify-start">
               <Calendar className="w-4 h-4 mr-2" />
-              Weekly View 📈
+              Weekly Average: {data.weeklyAverage}%
               <span className="ml-auto text-sm text-muted-foreground">
-                Open via navbar
+                Based on daily trends
               </span>
             </Button>
             
@@ -148,6 +219,9 @@ export function HealthDashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {/* AI Suggestions */}
+      <AISuggestions />
     </div>
   );
 }

@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFoodLogs } from "@/hooks/useFoodLogs";
+import { useUserHealthMetrics } from "@/lib/user-points";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -22,11 +23,21 @@ interface NavigationProps {
 export function Navigation({ activeTab, onTabChange }: NavigationProps) {
   const { user, signOut } = useAuth();
   const { getDailyScore, getTodaysFoodLogs } = useFoodLogs();
+  const { calculateUserPoints } = useUserHealthMetrics();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   
-  const dailyScore = getDailyScore();
+  // Use the same comprehensive calculation as HealthDashboard
+  const userPointsData = calculateUserPoints();
+  const convertPointsToPercentage = (points: number) => {
+    return Math.min(100, Math.max(0, Math.round((points / 150) * 100)));
+  };
+  const dailyScore = convertPointsToPercentage(userPointsData.totalPoints);
+  
   const todayLogs = getTodaysFoodLogs();
-  const firstName = user?.user_metadata?.first_name || 'Health Hero';
+  const firstName = user?.firstName || 'Health Hero';
+  
+  console.log("🔍 Navigation: UserPointsData:", userPointsData);
+  console.log("🔍 Navigation: Daily Score:", dailyScore);
 
   const handleSignOut = async () => {
     setIsLoggingOut(true);
@@ -64,6 +75,14 @@ export function Navigation({ activeTab, onTabChange }: NavigationProps) {
       emoji: '🏆',
       badge: null,
       description: 'Badges & milestones'
+    },
+    {
+      id: 'leaderboard',
+      label: 'Leaderboard',
+      icon: Trophy,
+      emoji: '🏅',
+      badge: 'NEW',
+      description: 'Weekly competition rankings'
     },
     {
       id: 'profile',

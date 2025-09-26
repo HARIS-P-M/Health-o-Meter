@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini API Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        h1 {
+            color: #333;
+        }
+        .container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .input-group {
+            display: flex;
+            gap: 10px;
+        }
+        input {
+            padding: 8px;
+            flex-grow: 1;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        button {
+            padding: 8px 16px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        .response {
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 16px;
+            min-height: 100px;
+            background-color: #f9f9f9;
+        }
+        .status {
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        .error {
+            color: red;
+        }
+        .success {
+            color: green;
+        }
+        pre {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+    </style>
+</head>
+<body>
+    <h1>Gemini API Test</h1>
+    <div class="container">
+        <div>
+            <h3>Test Health Endpoint</h3>
+            <button onclick="testHealthEndpoint()">Test Connection</button>
+            <div class="status" id="healthStatus"></div>
+        </div>
+        <hr>
+        <div>
+            <h3>Test Health Advice</h3>
+            <div class="input-group">
+                <input type="text" id="queryInput" placeholder="Enter a health question or food item..." value="Is pizza healthy?">
+                <button onclick="sendQuery()">Send Query</button>
+            </div>
+            <div class="response">
+                <div class="status" id="queryStatus"></div>
+                <pre id="responseContent"></pre>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:5050';
+
+        async function testHealthEndpoint() {
+            const healthStatus = document.getElementById('healthStatus');
+            healthStatus.className = '';
+            healthStatus.textContent = 'Testing connection...';
+
+            try {
+                const response = await fetch(`${API_URL}/health`, {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/json'
+                    },
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    healthStatus.className = 'success';
+                    healthStatus.textContent = `Connected successfully! Server message: ${data.message}`;
+                } else {
+                    healthStatus.className = 'error';
+                    healthStatus.textContent = `Error: Server returned ${response.status} ${response.statusText}`;
+                }
+            } catch (error) {
+                healthStatus.className = 'error';
+                healthStatus.textContent = `Connection failed: ${error.message}`;
+            }
+        }
+
+        async function sendQuery() {
+            const queryInput = document.getElementById('queryInput');
+            const queryStatus = document.getElementById('queryStatus');
+            const responseContent = document.getElementById('responseContent');
+            
+            queryStatus.className = '';
+            queryStatus.textContent = 'Sending query...';
+            responseContent.textContent = '';
+            
+            try {
+                const response = await fetch(`${API_URL}/api/ai/health-advice`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({ query: queryInput.value })
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    queryStatus.className = 'success';
+                    queryStatus.textContent = 'Response received:';
+                    responseContent.textContent = data.text || JSON.stringify(data, null, 2);
+                } else {
+                    queryStatus.className = 'error';
+                    try {
+                        const errorData = await response.json();
+                        queryStatus.textContent = `Error: ${response.status} ${response.statusText}`;
+                        responseContent.textContent = JSON.stringify(errorData, null, 2);
+                    } catch {
+                        queryStatus.textContent = `Error: ${response.status} ${response.statusText}`;
+                    }
+                }
+            } catch (error) {
+                queryStatus.className = 'error';
+                queryStatus.textContent = `Request failed: ${error.message}`;
+            }
+        }
+        
+        // Test connection on page load
+        window.addEventListener('load', testHealthEndpoint);
+    </script>
+</body>
+</html>

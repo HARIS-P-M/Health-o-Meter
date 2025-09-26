@@ -1,21 +1,25 @@
-import { Navigation } from "@/components/Navigation";
+import { SideNavigation } from "@/components/SideNavigation";
 import { HealthDashboard } from "@/components/HealthDashboard";
 import { WeeklyView } from "./WeeklyView";
 import { Profile } from "./Profile";
 import { Help } from "./Help";
 import { AchievementsBadges } from "./AchievementsBadges";
+import Leaderboard from "@/components/Leaderboard";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Battery } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useState } from "react";
 import { useFoodLogs } from "@/hooks/useFoodLogs";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 const Index = () => {
   const { user } = useAuth();
   const { getTodaysFoodLogs, getDailyScore } = useFoodLogs();
   const [activeTab, setActiveTab] = useState('daily');
   
-  const firstName = user?.user_metadata?.first_name || 'Health Hero';
+  const firstName = user?.firstName || 'Health Hero';
   const todayLogs = getTodaysFoodLogs();
   const dailyScore = getDailyScore();
 
@@ -97,6 +101,8 @@ const Index = () => {
         return <WeeklyView />;
       case 'achievements':
         return <AchievementsBadges />;
+      case 'leaderboard':
+        return <Leaderboard />;
       case 'profile':
         return <Profile />;
       case 'help':
@@ -106,12 +112,42 @@ const Index = () => {
     }
   };
 
+  const isMobile = useIsMobile();
+  
   return (
     <div className="min-h-screen bg-gradient-hero">
-      <Navigation activeTab={activeTab} onTabChange={setActiveTab} />
+      <SideNavigation activeTab={activeTab} onTabChange={setActiveTab} />
       
-      <main className="container mx-auto px-4 py-6">
-        {renderTabContent()}
+      <main className={`transition-all duration-300 ${isMobile ? 'pt-20' : 'ml-64'} px-4 py-6`}>
+        <div className="max-w-7xl mx-auto">
+          {/* Welcome Banner */}
+          <div className="mb-6 p-4 bg-background/80 backdrop-blur-sm rounded-lg border border-primary/30 shadow-sm">
+            <div className="flex items-center justify-between flex-wrap gap-4">
+              <div>
+                <h2 className="text-xl font-medium">
+                  Welcome back, <span className="font-bold bg-gradient-health bg-clip-text text-transparent">{firstName}</span>!
+                </h2>
+                <p className="text-sm text-muted-foreground mt-1">
+                  {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} • {todayLogs.length} meal{todayLogs.length !== 1 ? 's' : ''} logged today
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="flex items-center text-xs text-muted-foreground">
+                  <span className="flex items-center gap-1">
+                    <Battery className="h-4 w-4 text-primary" />
+                    Health Battery
+                  </span>
+                </div>
+                <Badge variant={dailyScore > 70 ? "default" : dailyScore > 40 ? "secondary" : "outline"} 
+                  className={`text-xs px-3 py-1 ${dailyScore > 70 ? 'bg-primary' : ''}`}>
+                  {dailyScore}%
+                </Badge>
+              </div>
+            </div>
+          </div>
+          
+          {renderTabContent()}
+        </div>
       </main>
     </div>
   );
