@@ -70,15 +70,22 @@ export const getHealthAdvice = async (query: string, type: string = 'general'): 
 
     // Try to use the backend server directly
     try {
+      const token = localStorage.getItem('authToken');
+      const headers: any = {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      };
+      
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+      
       const response = await axios.post(
         `${EXPRESS_API_BASE_URL}/ai/health-advice`,
         { query, type },
         { 
-          timeout: 5000,
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json'
-          }
+          timeout: 30000,
+          headers
         }
       );
       

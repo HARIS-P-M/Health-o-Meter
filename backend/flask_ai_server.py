@@ -1,6 +1,7 @@
 import os
 import json
-import google.generativeai as genai
+import requests
+import time
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from dotenv import load_dotenv
@@ -9,34 +10,28 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # Configure API key
-api_key = os.getenv("GEMINI_API_KEY")
+api_key = os.getenv("OPENROUTER_API_KEY")
 if not api_key:
-    print("ERROR: GEMINI_API_KEY not found in .env file")
+    print("ERROR: OPENROUTER_API_KEY not found in .env file")
     exit(1)
 
-# Configure the Gemini model
-try:
-    genai.configure(api_key=api_key)
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                
-    # List available models to help diagnose issues
-    print("Listing available models...")
-    models = genai.list_models()
-    model_names = [model.name for model in models]
-    print(f"Available models: {model_names}")
-    
-    # Use a model from the available list - gemini-1.5-pro is available
-    model = genai.GenerativeModel('models/gemini-1.5-pro')
-    print("Gemini API configured successfully with models/gemini-1.5-pro")
-except Exception as e:
-    print(f"ERROR configuring Gemini API: {e}")
-    exit(1)
+# Configure the OpenRouter API
+OPENROUTER_API_URL = "https://openrouter.ai/api/v1/chat/completions"
+HEADERS = {
+    "Authorization": f"Bearer {api_key}",
+    "Content-Type": "application/json",
+    "HTTP-Referer": "http://localhost:5173",  # Your app URL
+    "X-Title": "Health-o-Meter Buddy"
+}
+
+print("OpenRouter API configured successfully")
 
 app = Flask(__name__)
 CORS(app, supports_credentials=True)
 
 @app.route('/health', methods=['GET'])
 def health_check():
-    return jsonify({"status": "ok", "message": "Gemini AI Flask Server is running"})
+    return jsonify({"status": "ok", "message": "OpenRouter AI Flask Server is running"})
 
 @app.route('/api/ai/health-advice', methods=['POST'])
 def health_advice():
@@ -98,26 +93,47 @@ Only create alerts for actual health issues that need attention."""
                             Include an emoji at the beginning that represents your answer.
                             Keep your response under 150 characters."""
 
-        print(f"Sending prompt to Gemini: {prompt[:200]}...")
+        print(f"Sending prompt to OpenRouter: {prompt[:200]}...")
         
-        # Generate response from Gemini
+        # Add a small delay to avoid rate limiting
+        time.sleep(0.5)
+        
+        # Generate response from OpenRouter
         try:
-            response = model.generate_content(prompt)
-            ai_response = response.text
-            print(f"Gemini response: {ai_response[:200]}...")
+            payload = {
+                "model": "google/gemini-2.0-flash-exp:free",  # Using free model
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": prompt
+                    }
+                ]
+            }
+            
+            response = requests.post(OPENROUTER_API_URL, headers=HEADERS, json=payload, timeout=30)
+            response.raise_for_status()
+            
+            result = response.json()
+            ai_response = result['choices'][0]['message']['content']
+            print(f"OpenRouter response: {ai_response[:200]}...")
             return jsonify({"response": ai_response})
         except Exception as api_error:
             error_str = str(api_error)
-            print(f"Gemini API error: {error_str}")
+            print(f"OpenRouter API error: {error_str}")
             
             # Check for quota exceeded errors
             if "quota exceeded" in error_str.lower() or "429" in error_str:
                 # Try a fallback model
                 try:
-                    # Use a lighter model that might have less quota restrictions
-                    fallback_model = genai.GenerativeModel('models/gemini-1.5-flash-8b')
-                    fallback_response = fallback_model.generate_content(prompt)
-                    ai_response = fallback_response.text
+                    # Use a different free model as fallback
+                    fallback_payload = {
+                        "model": "meta-llama/llama-3.2-3b-instruct:free",
+                        "messages": [{"role": "user", "content": prompt}]
+                    }
+                    fallback_response = requests.post(OPENROUTER_API_URL, headers=HEADERS, json=fallback_payload, timeout=30)
+                    fallback_response.raise_for_status()
+                    fallback_result = fallback_response.json()
+                    ai_response = fallback_result['choices'][0]['message']['content']
                     print(f"Fallback model response: {ai_response[:200]}...")
                     return jsonify({"response": ai_response, "fallback": True})
                 except Exception as fallback_error:
@@ -142,4 +158,4 @@ Only create alerts for actual health issues that need attention."""
 if __name__ == '__main__':
     port = 5050
     print(f"Starting Flask server on port {port}")
-    app.run(debug=True, port=port)
+    app.run(debug=False, port=port, host='0.0.0.0')

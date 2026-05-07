@@ -10,7 +10,7 @@ import aiRoutes from './routes/ai.js';
 dotenv.config();
 
 const app = express();
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 5001;
 
 // Middleware
 app.use(cors({
@@ -40,6 +40,10 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'OK', message: 'Health-o-Meter Backend is running' });
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Server running on port ${PORT} (accessible from all network interfaces)`);
+app.listen(PORT, (err) => {
+  if (err) {
+    console.error('Server failed to start:', err);
+    process.exit(1);
+  }
+  console.log(`Server running on port ${PORT}`);
 });

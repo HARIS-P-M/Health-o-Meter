@@ -58,9 +58,7 @@ export function useFoodLogs() {
   };
 
   const getCurrentMealType = (): 'morning' | 'afternoon' | 'evening' => {
-    const hour = new Date().getHours();
-    if (hour < 12) return 'morning';
-    if (hour < 17) return 'afternoon';
+    // Always return evening as the active meal
     return 'evening';
   };
 

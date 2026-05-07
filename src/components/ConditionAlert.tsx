@@ -4,6 +4,7 @@ import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { AlertTriangle, CheckCircle, Info, XCircle, RefreshCw, Clock } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { API_BASE_URL } from '../lib/api';
 
 interface HealthAlert {
   id: string;
@@ -55,19 +56,18 @@ const ConditionAlert: React.FC = () => {
     }
   };
 
-  // Get comprehensive health data for analysis
   const getCurrentHealthData = async () => {
     try {
-      const token = localStorage.getItem('token');
+      const token = localStorage.getItem('authToken');
       
       // Get recent food logs (last 3 days)
-      const foodLogsResponse = await fetch('/api/food-logs/recent?days=3', {
+      const foodLogsResponse = await fetch(`${API_BASE_URL}/foodlogs/recent?days=3`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       const foodLogs = foodLogsResponse.ok ? await foodLogsResponse.json() : [];
 
       // Get user profile and health goals
-      const profileResponse = await fetch('/api/profile', {
+      const profileResponse = await fetch(`${API_BASE_URL}/profiles`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       const profile = profileResponse.ok ? await profileResponse.json() : {};
@@ -192,11 +192,13 @@ const ConditionAlert: React.FC = () => {
   const analyzeHealthWithAI = async (healthData: any): Promise<HealthAlert[]> => {
     try {
       const prompt = createHealthAnalysisPrompt(healthData);
+      const token = localStorage.getItem('authToken');
       
-      const response = await fetch('http://localhost:5050/api/ai/health-advice', {
+      const response = await fetch(`${API_BASE_URL}/ai/health-advice`, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({ 
           query: prompt,

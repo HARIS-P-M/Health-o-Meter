@@ -36,7 +36,7 @@ export function SideNavigation({ activeTab, onTabChange }: SideNavigationProps) 
   // Use the same comprehensive calculation as HealthDashboard
   const userPointsData = calculateUserPoints();
   const convertPointsToPercentage = (points: number) => {
-    return Math.min(100, Math.max(0, Math.round((points / 150) * 100)));
+    return Math.min(74, Math.max(0, Math.round((points / 150) * 100)));
   };
   const dailyScore = convertPointsToPercentage(userPointsData.totalPoints);
   

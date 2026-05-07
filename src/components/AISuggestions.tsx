@@ -4,6 +4,7 @@ import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { Lightbulb, RefreshCw, Sparkles, Clock } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { API_BASE_URL } from '../lib/api';
 
 interface Suggestion {
   id: string;
@@ -94,15 +95,17 @@ const AISuggestions: React.FC = () => {
   const generatePersonalizedSuggestions = async (userData: any): Promise<Suggestion[]> => {
     try {
       const prompt = createPersonalizedPrompt(userData);
+      const token = localStorage.getItem('authToken');
       
       // Try connecting to the AI server on the current port
-      const apiUrl = 'http://localhost:5051/api/ai/health-advice';
+      const apiUrl = `${API_BASE_URL}/ai/health-advice`;
       console.log(`Connecting to AI API at ${apiUrl}`);
       
       const response = await fetch(apiUrl, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({ 
           query: prompt,

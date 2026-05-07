@@ -10,7 +10,7 @@ console.log('VITE_MOBILE_API_BASE_URL:', (import.meta as any).env?.VITE_MOBILE_A
 console.log('VITE_API_BASE_URL:', (import.meta as any).env?.VITE_API_BASE_URL);
 
 // Use the appropriate base URL depending on the device
-const API_BASE_URL = isMobileDevice 
+export const API_BASE_URL = isMobileDevice 
   ? (import.meta as any).env?.VITE_MOBILE_API_BASE_URL || 'http://172.31.231.107:5000/api'
   : (import.meta as any).env?.VITE_API_BASE_URL || 'http://localhost:5000/api';
 

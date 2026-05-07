@@ -26,7 +26,7 @@ export function FoodLogging() {
       case 'afternoon':
         return hour >= 12 && hour < 17 && !hasLogged;
       case 'evening':
-        return hour >= 17 && !hasLogged;
+        return (hour >= 17 || hour < 1) && !hasLogged; // From 5 PM to 1 AM
       default:
         return false;
     }
