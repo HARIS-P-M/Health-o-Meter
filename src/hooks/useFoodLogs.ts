@@ -162,6 +162,16 @@ export function useFoodLogs() {
     fetchFoodLogs();
   }, [user]);
 
+  // Listen for food logs updates and refresh
+  useEffect(() => {
+    const handleFoodLogsUpdate = () => {
+      fetchFoodLogs();
+    };
+    
+    window.addEventListener('foodlogs:updated', handleFoodLogsUpdate);
+    return () => window.removeEventListener('foodlogs:updated', handleFoodLogsUpdate);
+  }, [user]);
+
   return {
     foodLogs,
     loading,

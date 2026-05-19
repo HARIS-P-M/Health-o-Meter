@@ -1,5 +1,6 @@
 import { SideNavigation } from "@/components/SideNavigation";
 import { HealthDashboard } from "@/components/HealthDashboard";
+import { MealAnalyzer } from "@/components/MealAnalyzer";
 import { WeeklyView } from "./WeeklyView";
 import { Profile } from "./Profile";
 import { Help } from "./Help";
@@ -18,6 +19,7 @@ const Index = () => {
   const { user } = useAuth();
   const { getTodaysFoodLogs, getDailyScore } = useFoodLogs();
   const [activeTab, setActiveTab] = useState('daily');
+  const isMobile = useIsMobile();
   
   const firstName = user?.firstName || 'Health Hero';
   const todayLogs = getTodaysFoodLogs();
@@ -34,7 +36,7 @@ const Index = () => {
                 <CardContent className="p-8 text-center">
                   <div className="text-6xl mb-4 animate-float">🎯</div>
                   <h2 className="text-3xl md:text-4xl font-bold mb-3">
-                    Welcome back, {firstName}! 🥗
+                    Welcome back, {fullName}! 🥗
                   </h2>
                   <p className="text-xl text-white/90 mb-6 max-w-2xl mx-auto">
                     Your health dashboard is ready! Check your battery levels, log today's meals, 
@@ -97,6 +99,8 @@ const Index = () => {
             )}
           </div>
         );
+      case 'meal-analyzer':
+        return <MealAnalyzer />;
       case 'weekly':
         return <WeeklyView />;
       case 'achievements':

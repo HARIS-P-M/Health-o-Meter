@@ -116,7 +116,7 @@ export default function Auth() {
                 <Input
                   id="password"
                   type="password"
-                  placeholder="Create a strong password 🔒"
+                  placeholder="Enter your password 🔒"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required

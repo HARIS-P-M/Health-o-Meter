@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,6 +13,18 @@ export function FoodLogging() {
   const [selectedMeal, setSelectedMeal] = useState<'morning' | 'afternoon' | 'evening' | null>(null);
   const [isListening, setIsListening] = useState(false);
   const { logFood, getCurrentMealType, hasPeriodLogs } = useFoodLogs();
+
+  // Gemini API key
+  const apiKey = import.meta.env.VITE_GEMINI_API_KEY || "AIzaSyBTP_Y6J5rqxc18iOcHb7Q8iKUFCGnDG_k";
+
+  // Cleanup camera stream on component unmount
+  useEffect(() => {
+    return () => {
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+      }
+    };
+  }, [stream]);
 
   const getCurrentHour = () => new Date().getHours();
   
@@ -49,6 +61,14 @@ export function FoodLogging() {
     return { text: 'Not Time Yet ⏰', variant: 'secondary' as const };
   };
 
+  const handleVoiceResult = (result: { transcript: string; mealType: 'morning' | 'afternoon' | 'evening' | null }) => {
+    setFoodInput(result.transcript);
+    if (result.mealType) {
+      setSelectedMeal(result.mealType);
+    }
+    setIsListening(false);
+  };
+
   const handleLogFood = async () => {
     if (!foodInput.trim()) {
       return;
@@ -60,7 +80,134 @@ export function FoodLogging() {
     if (result?.success) {
       setFoodInput('');
       setSelectedMeal(null);
+      setSelectedImage(null);
     }
+  };
+
+  const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file && file.type.startsWith('image/')) {
+      if (file.size > 10 * 1024 * 1024) {
+        toast.error("File too large! Please select an image under 10MB 📁");
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        setSelectedImage(e.target?.result as string);
+        analyzeFoodImage(e.target?.result as string);
+      };
+      reader.readAsDataURL(file);
+    } else {
+      toast.error("⚠️ Please select a valid image file (PNG, JPG, GIF)");
+    }
+  };
+
+  const startCamera = async () => {
+    try {
+      const mediaStream = await navigator.mediaDevices.getUserMedia({ 
+        video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
+      });
+      setStream(mediaStream);
+      setShowImageCapture(true);
+      toast.success("📹 Camera ready! Position your food and capture");
+    } catch (error) {
+      toast.error("❌ Camera access denied. Please use file upload instead.");
+    }
+  };
+
+  const captureImage = () => {
+    const video = document.getElementById('food-camera-video') as HTMLVideoElement;
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    
+    if (video && context) {
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      context.drawImage(video, 0, 0);
+      
+      const imageData = canvas.toDataURL('image/jpeg', 0.8);
+      setSelectedImage(imageData);
+      setShowImageCapture(false);
+      
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        setStream(null);
+      }
+      
+      analyzeFoodImage(imageData);
+    }
+  };
+
+  const stopCamera = () => {
+    if (stream) {
+      stream.getTracks().forEach(track => track.stop());
+      setStream(null);
+    }
+    setShowImageCapture(false);
+  };
+
+  const analyzeFoodImage = async (imageData: string) => {
+    setIsAnalyzing(true);
+    
+    const base64Image = imageData.split(',')[1];
+    const mimeType = imageData.split(';')[0].split(':')[1];
+    
+    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent?key=${apiKey}`;
+
+    const prompt = `Identify the food items in this image and list only the food names separated by commas. 
+    Be specific about the food items you can see. For example: "rice, chicken curry, naan bread" or "apple, banana, yogurt".
+    Only return the food names, nothing else. If you cannot identify any food, return "unknown food item".`;
+
+    const payload = {
+      contents: [{
+        parts: [
+          { text: prompt },
+          { inlineData: { mimeType: mimeType, data: base64Image } }
+        ]
+      }]
+    };
+
+    try {
+      toast.loading("🤖 Identifying food items...", { id: "food-analysis" });
+      
+      const response = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      const responseData = await response.json();
+      
+      if (!response.ok) {
+        throw new Error(responseData?.error?.message || `HTTP error: ${response.status}`);
+      }
+
+      const candidate = responseData.candidates?.[0];
+      if (candidate?.content?.parts?.[0]?.text) {
+        const foodNames = candidate.content.parts[0].text.trim();
+        setFoodInput(foodNames);
+        toast.success("🎉 Food identified! You can edit the names before logging", { id: "food-analysis" });
+      } else {
+        throw new Error("Could not identify food items");
+      }
+    } catch (error: any) {
+      console.error("Error analyzing food:", error);
+      toast.error("❌ Could not identify food. Please type manually.", { id: "food-analysis" });
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
+  const resetImageCapture = () => {
+    setSelectedImage(null);
+    setShowImageCapture(false);
+    if (stream) {
+      stream.getTracks().forEach(track => track.stop());
+      setStream(null);
+    }
+    const fileInput = document.getElementById('food-image-upload') as HTMLInputElement;
+    if (fileInput) fileInput.value = '';
   };
 
   const meals: Array<'morning' | 'afternoon' | 'evening'> = ['morning', 'afternoon', 'evening'];

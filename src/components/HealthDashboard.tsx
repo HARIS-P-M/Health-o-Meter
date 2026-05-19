@@ -107,6 +107,28 @@ export function HealthDashboard() {
 
   return (
     <div className="space-y-6">
+      {/* User Greeting Header */}
+      <div className="bg-gradient-to-r from-primary/10 to-secondary/10 rounded-lg p-6 border border-primary/20">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-2">
+              Welcome back, <span className="text-primary">{fullName}</span>!
+            </h1>
+            <p className="text-muted-foreground flex items-center gap-2">
+              <Calendar className="w-4 h-4" />
+              {getCurrentDate()} • {todayLogs.length} meal{todayLogs.length !== 1 ? 's' : ''} logged today
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="bg-primary/10 px-3 py-1.5 rounded-full">
+              <span className="text-sm font-medium text-primary">
+                🔋 Health Battery: {data.daily}%
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Header with AI Companion Message */}
       <Card className="bg-gradient-hero border-primary/20">
         <CardContent className="p-6">
@@ -115,13 +137,16 @@ export function HealthDashboard() {
             <div>
               <h2 className="text-xl font-bold text-foreground mb-2">Your Health-o-Meter Today</h2>
               <p className="text-muted-foreground mb-3">
-                Morning was 💪 strong! Afternoon dipped a bit ⚡, and dinner drained your battery 🍕⚠️. 
-                But hey, you're rocking a {data.streak}-day streak! 🔥
+                {data.morning > 70 ? '💪 Great morning start!' : data.morning > 40 ? '⚡ Morning could be better' : '🍕 Rough morning - let\'s improve!'} 
+                {data.afternoon > 70 ? ' Afternoon was strong!' : data.afternoon > 40 ? ' Afternoon was okay.' : ' Afternoon needs work.'} 
+                {data.streak > 0 && ` You're on a ${data.streak}-day streak! 🔥`}
               </p>
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-primary" />
                 <span className="text-sm font-medium text-primary">
-                  Pro tip: Try some green veggies tonight to power up! 🥬✨
+                  {data.daily < 50 ? 'Focus on logging meals and drinking water! 💧' : 
+                   data.daily < 75 ? 'Great progress - try adding more variety! 🥬' : 
+                   'Excellent health habits - keep it up! ✨'}
                 </span>
               </div>
             </div>
