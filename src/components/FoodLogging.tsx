@@ -7,12 +7,18 @@ import { Plus, Clock, Utensils, Mic } from 'lucide-react';
 import { useFoodLogs } from '@/hooks/useFoodLogs';
 import { cn } from '@/lib/utils';
 import { VoiceRecognition } from '@/components/VoiceRecognition';
+import { useToast } from '@/hooks/use-toast';
 
 export function FoodLogging() {
   const [foodInput, setFoodInput] = useState('');
   const [selectedMeal, setSelectedMeal] = useState<'morning' | 'afternoon' | 'evening' | null>(null);
   const [isListening, setIsListening] = useState(false);
+  const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [stream, setStream] = useState<MediaStream | null>(null);
+  const [showImageCapture, setShowImageCapture] = useState(false);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
   const { logFood, getCurrentMealType, hasPeriodLogs } = useFoodLogs();
+  const { toast } = useToast();
 
   // Gemini API key
   const apiKey = import.meta.env.VITE_GEMINI_API_KEY || "AIzaSyBTP_Y6J5rqxc18iOcHb7Q8iKUFCGnDG_k";
@@ -88,7 +94,11 @@ export function FoodLogging() {
     const file = event.target.files?.[0];
     if (file && file.type.startsWith('image/')) {
       if (file.size > 10 * 1024 * 1024) {
-        toast.error("File too large! Please select an image under 10MB 📁");
+        toast({
+          title: "File too large",
+          description: "Please select an image under 10MB 📁",
+          variant: "destructive",
+        });
         return;
       }
 
@@ -99,7 +109,11 @@ export function FoodLogging() {
       };
       reader.readAsDataURL(file);
     } else {
-      toast.error("⚠️ Please select a valid image file (PNG, JPG, GIF)");
+      toast({
+        title: "Invalid image",
+        description: "Please select a valid image file (PNG, JPG, GIF)",
+        variant: "destructive",
+      });
     }
   };
 
@@ -110,9 +124,16 @@ export function FoodLogging() {
       });
       setStream(mediaStream);
       setShowImageCapture(true);
-      toast.success("📹 Camera ready! Position your food and capture");
+      toast({
+        title: "Camera ready",
+        description: "Position your food and capture 📹",
+      });
     } catch (error) {
-      toast.error("❌ Camera access denied. Please use file upload instead.");
+      toast({
+        title: "Camera access denied",
+        description: "Please use file upload instead. ❌",
+        variant: "destructive",
+      });
     }
   };
 
@@ -169,7 +190,10 @@ export function FoodLogging() {
     };
 
     try {
-      toast.loading("🤖 Identifying food items...", { id: "food-analysis" });
+      toast({
+        title: "Identifying food items...",
+        description: "🤖 Please wait while the image is analyzed.",
+      });
       
       const response = await fetch(apiUrl, {
         method: 'POST',
@@ -187,13 +211,20 @@ export function FoodLogging() {
       if (candidate?.content?.parts?.[0]?.text) {
         const foodNames = candidate.content.parts[0].text.trim();
         setFoodInput(foodNames);
-        toast.success("🎉 Food identified! You can edit the names before logging", { id: "food-analysis" });
+        toast({
+          title: "Food identified",
+          description: "You can edit the names before logging 🎉",
+        });
       } else {
         throw new Error("Could not identify food items");
       }
     } catch (error: any) {
       console.error("Error analyzing food:", error);
-      toast.error("❌ Could not identify food. Please type manually.", { id: "food-analysis" });
+      toast({
+        title: "Could not identify food",
+        description: "Please type manually. ❌",
+        variant: "destructive",
+      });
     } finally {
       setIsAnalyzing(false);
     }

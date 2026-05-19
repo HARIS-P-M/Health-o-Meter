@@ -48,8 +48,7 @@ export function HealthBattery({ level, label, period, className }: HealthBattery
           <div
             className={cn(
               "h-full transition-all duration-1000 ease-out rounded-md",
-              `bg-${getBatteryColor(level)}`,
-              getBatteryGlow(level)
+              level >= 70 ? "bg-battery-high shadow-battery-glow animate-glow-pulse" : level >= 40 ? "bg-battery-medium" : "bg-battery-low shadow-battery-low"
             )}
             style={{ width: `${level}%` }}
           />

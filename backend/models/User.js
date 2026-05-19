@@ -63,9 +63,32 @@ const userSchema = new mongoose.Schema({
   fatigue: { type: Number, default: 10, min: 0, max: 50 },
   lastSleepHours: { type: Number, min: 0, max: 24 },
   lastWorkoutMinutes: { type: Number, min: 0, max: 300 },
-  lastWorkoutType: { type: String, enum: ['walk', 'run', 'strength', 'yoga', 'cycling', 'none'], default: 'none' }
+  lastWorkoutType: { type: String, enum: ['walk', 'run', 'strength', 'yoga', 'cycling', 'none'], default: 'none' },
+  
+  // Weekly scores - reset every Monday
+  weeklyScore: { type: Number, default: 0, min: 0 },
+  weeklyStreak: { type: Number, default: 0, min: 0 },
+  weekStartDate: { type: Date, default: () => getMonday(new Date()) },
+  
+  // Historical weekly scores for tracking progress
+  weeklyScoreHistory: [{
+    weekStartDate: Date,
+    weekEndDate: Date,
+    score: Number,
+    rank: Number,
+    streak: Number,
+    daysLogged: Number
+  }]
 }, {
   timestamps: true
 });
+
+// Helper function to get Monday of the current week
+function getMonday(date) {
+  const d = new Date(date);
+  const day = d.getDay();
+  const diff = d.getDate() - day + (day === 0 ? -6 : 1); // adjust when day is Sunday
+  return new Date(d.setDate(diff));
+}
 
 export default mongoose.model('User', userSchema);

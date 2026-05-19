@@ -36,14 +36,14 @@ const Index = () => {
                 <CardContent className="p-8 text-center">
                   <div className="text-6xl mb-4 animate-float">🎯</div>
                   <h2 className="text-3xl md:text-4xl font-bold mb-3">
-                    Welcome back, {fullName}! 🥗
+                    Welcome back, {firstName}! 🥗
                   </h2>
                   <p className="text-xl text-white/90 mb-6 max-w-2xl mx-auto">
                     Your health dashboard is ready! Check your battery levels, log today's meals, 
                     and keep building those healthy streaks! 💪✨
                   </p>
                   <div className="flex flex-wrap justify-center gap-4">
-                    <Button size="lg" variant="secondary" className="bg-white text-primary hover:bg-white/90">
+                    <Button size="lg" variant="secondary" className="bg-white text-primary hover:bg-white/90" onClick={() => setActiveTab('meal-analyzer')}>
                       📱 Log Your First Meal
                     </Button>
                     <Button 
@@ -116,7 +116,6 @@ const Index = () => {
     }
   };
 
-  const isMobile = useIsMobile();
   
   return (
     <div className="min-h-screen bg-gradient-hero">

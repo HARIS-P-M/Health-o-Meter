@@ -97,6 +97,34 @@ router.get('/today', async (req, res) => {
   }
 });
 
+// Get recent food logs over the last N days (default 3)
+router.get('/recent', async (req, res) => {
+  try {
+    const days = parseInt(req.query.days, 10) || 3;
+    const since = new Date();
+    since.setDate(since.getDate() - days);
+
+    const recentLogs = await FoodLog.find({
+      userId: req.user.userId,
+      loggedAt: { $gte: since }
+    }).sort({ loggedAt: -1 });
+
+    const formatted = recentLogs.map(log => ({
+      id: log._id,
+      foodName: log.foodName,
+      meal_type: log.mealType,
+      health_score: log.healthScore,
+      createdAt: log.createdAt?.toISOString(),
+      logged_at: log.loggedAt?.toISOString()
+    }));
+
+    res.json(formatted);
+  } catch (error) {
+    console.error('Get recent food logs error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 // Delete food log
 router.delete('/:id', async (req, res) => {
   try {

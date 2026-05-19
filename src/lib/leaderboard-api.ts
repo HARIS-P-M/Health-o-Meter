@@ -1,5 +1,5 @@
-// Mock leaderboard API service
-// This can be replaced with real API calls to your backend
+// Leaderboard API service
+import { API_BASE_URL } from './api';
 
 export interface LeaderboardUser {
   rank: number;
@@ -11,6 +11,8 @@ export interface LeaderboardUser {
   avatar?: string;
   userId?: string;
   isCurrentUser?: boolean;
+  daysLogged?: number;
+  avgDailyScore?: number;
 }
 
 export interface LeaderboardStats {
@@ -19,120 +21,140 @@ export interface LeaderboardStats {
   longestStreak: number;
   weekStartDate: string;
   weekEndDate: string;
+  lastReset?: string;
+  nextReset?: string;
 }
 
-// Mock data - replace with actual API calls
-const mockLeaderboardData: LeaderboardUser[] = [
-  {
-    rank: 1,
-    name: "Kali",
-    streak: "🔥 7 days",
-    points: 150,
-    badge: "Consistency King 👑",
-    highlight: "gold",
-    userId: "user_1"
-  },
-  {
-    rank: 2,
-    name: "Haritha",
-    streak: "🔥 6 days",
-    points: 140,
-    badge: "Early Bird 🌅",
-    highlight: "silver",
-    userId: "user_2"
-  },
-  {
-    rank: 3,
-    name: "Kala",
-    streak: "🔥 6 days",
-    points: 130,
-    badge: "Challenger 💪",
-    highlight: "bronze",
-    userId: "user_3"
-  },
-  {
-    rank: 4,
-    name: "Priya",
-    streak: "🔥 5 days",
-    points: 110,
-    badge: "Water Hero 💧",
-    userId: "user_4"
-  },
-  {
-    rank: 5,
-    name: "Haris",
-    streak: "🔥 4 days",
-    points: 90,
-    badge: "Starter Pack 🚀",
-    userId: "user_5"
-  }
-];
-
-// Simulated API functions
+// Real API functions
 export const leaderboardApi = {
-  // Get current week's leaderboard
+  // Get current week's leaderboard from backend
   async getWeeklyLeaderboard(): Promise<LeaderboardUser[]> {
-    // Simulate API delay
-    await new Promise(resolve => setTimeout(resolve, 500));
-    
-    // In a real implementation, this would make an HTTP request
-    // return await fetch('/api/leaderboard/weekly').then(res => res.json());
-    
-    return mockLeaderboardData;
+    try {
+      const token = localStorage.getItem('authToken');
+      const response = await fetch(`${API_BASE_URL}/leaderboard/weekly`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch leaderboard: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      
+      // Format the response to match LeaderboardUser interface
+      return data.map((user: any, index: number) => ({
+        rank: user.rank || index + 1,
+        name: user.name,
+        streak: user.streak,
+        points: user.points,
+        badge: user.badge,
+        userId: user.userId,
+        daysLogged: user.daysLogged,
+        avgDailyScore: user.avgDailyScore,
+        highlight: index === 0 ? 'gold' : index === 1 ? 'silver' : index === 2 ? 'bronze' : undefined,
+        isCurrentUser: false
+      }));
+    } catch (error) {
+      console.error('Error fetching leaderboard:', error);
+      // Return empty array on error instead of using mock data
+      return [];
+    }
   },
 
-  // Get leaderboard statistics
+  // Get leaderboard statistics from backend
   async getLeaderboardStats(): Promise<LeaderboardStats> {
-    await new Promise(resolve => setTimeout(resolve, 300));
-    
-    const totalUsers = mockLeaderboardData.length;
-    const totalPoints = mockLeaderboardData.reduce((sum, user) => sum + user.points, 0);
-    const longestStreak = Math.max(...mockLeaderboardData.map(u => 
-      parseInt(u.streak.match(/\d+/)?.[0] || '0')
-    ));
-    
-    // Calculate this week's Monday and Sunday
-    const now = new Date();
-    const monday = new Date(now);
-    const dayOfWeek = now.getDay();
-    const daysToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-    monday.setDate(now.getDate() + daysToMonday);
-    monday.setHours(0, 0, 0, 0);
-    
-    const sunday = new Date(monday);
-    sunday.setDate(monday.getDate() + 6);
-    sunday.setHours(23, 59, 59, 999);
-    
-    return {
-      totalUsers,
-      totalPoints,
-      longestStreak,
-      weekStartDate: monday.toISOString(),
-      weekEndDate: sunday.toISOString()
-    };
+    try {
+      const token = localStorage.getItem('authToken');
+      const response = await fetch(`${API_BASE_URL}/leaderboard/stats`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch stats: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      return data;
+    } catch (error) {
+      console.error('Error fetching leaderboard stats:', error);
+      
+      // Return default stats on error
+      const now = new Date();
+      const monday = new Date(now);
+      const dayOfWeek = now.getDay();
+      const daysToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+      monday.setDate(now.getDate() + daysToMonday);
+      monday.setHours(0, 0, 0, 0);
+      
+      const sunday = new Date(monday);
+      sunday.setDate(monday.getDate() + 6);
+      sunday.setHours(23, 59, 59, 999);
+      
+      return {
+        totalUsers: 0,
+        totalPoints: 0,
+        longestStreak: 0,
+        weekStartDate: monday.toISOString(),
+        weekEndDate: sunday.toISOString()
+      };
+    }
   },
 
   // Get user's current rank and position
   async getUserRank(userId: string): Promise<LeaderboardUser | null> {
-    await new Promise(resolve => setTimeout(resolve, 200));
-    
-    const user = mockLeaderboardData.find(u => u.userId === userId);
-    return user || null;
+    try {
+      const token = localStorage.getItem('authToken');
+      const response = await fetch(`${API_BASE_URL}/leaderboard/user-rank/${userId}`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch user rank: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      return {
+        rank: data.rank,
+        name: data.name,
+        streak: `🔥 ${data.streak} days`,
+        points: data.score,
+        badge: data.badge,
+        userId: userId,
+        isCurrentUser: true,
+        daysLogged: data.daysLogged
+      };
+    } catch (error) {
+      console.error('Error fetching user rank:', error);
+      return null;
+    }
   },
 
-  // Submit user's weekly score (called when week ends)
-  async submitWeeklyScore(userId: string, points: number, streak: number): Promise<boolean> {
-    await new Promise(resolve => setTimeout(resolve, 300));
-    
-    // In real implementation, this would update the backend
-    // return await fetch('/api/leaderboard/submit', {
-    //   method: 'POST',
-    //   headers: { 'Content-Type': 'application/json' },
-    //   body: JSON.stringify({ userId, points, streak })
-    // }).then(res => res.ok);
-    
-    console.log(`Submitting score for user ${userId}: ${points} points, ${streak} day streak`);
-    return true;
+  // Trigger weekly reset (admin only)
+  async resetWeeklyScores(): Promise<boolean> {
+    try {
+      const token = localStorage.getItem('authToken');
+      const response = await fetch(`${API_BASE_URL}/leaderboard/reset-weekly`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      return response.ok;
+    } catch (error) {
+      console.error('Error resetting weekly scores:', error);
+      return false;
+    }
   },
 
   // Generate invite link for sharing
@@ -189,5 +211,20 @@ export const leaderboardUtils = {
     const totalMinutes = Math.floor(timeDiff / (1000 * 60));
     
     return { days, hours, minutes, totalMinutes };
+  },
+
+  // Check if a reset should occur (current week is different from user's week start date)
+  shouldResetWeeklyScores(lastResetDate: Date | string): boolean {
+    const lastReset = new Date(lastResetDate);
+    const now = new Date();
+    
+    // Get Monday of current week
+    const currentMonday = new Date(now);
+    const dayOfWeek = now.getDay();
+    const daysToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+    currentMonday.setDate(now.getDate() + daysToMonday);
+    currentMonday.setHours(0, 0, 0, 0);
+    
+    return lastReset.getTime() < currentMonday.getTime();
   }
 };

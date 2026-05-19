@@ -28,10 +28,8 @@ export function Navigation({ activeTab, onTabChange }: NavigationProps) {
   
   // Use the same comprehensive calculation as HealthDashboard
   const userPointsData = calculateUserPoints();
-  const convertPointsToPercentage = (points: number) => {
-    return Math.min(100, Math.max(0, Math.round((points / 150) * 100)));
-  };
-  const dailyScore = convertPointsToPercentage(userPointsData.totalPoints);
+  // Use daily score from actual today's food logs - returns 0 if no logs
+  const dailyScore = getDailyScore();
   
   const todayLogs = getTodaysFoodLogs();
   const firstName = user?.firstName || 'Health Hero';

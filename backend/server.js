@@ -6,6 +6,7 @@ import authRoutes from './routes/auth.js';
 import foodLogRoutes from './routes/foodLogs.js';
 import profileRoutes from './routes/profiles.js';
 import aiRoutes from './routes/ai.js';
+import leaderboardRoutes from './routes/leaderboard.js';
 
 dotenv.config();
 
@@ -34,6 +35,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/foodlogs', foodLogRoutes);
 app.use('/api/profiles', profileRoutes);
 app.use('/api/ai', aiRoutes);
+app.use('/api/leaderboard', leaderboardRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

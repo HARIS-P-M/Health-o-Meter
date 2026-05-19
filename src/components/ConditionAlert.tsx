@@ -516,8 +516,4 @@ Only provide alerts for actual health concerns. If everything looks good, respon
   );
 };
 
-<<<<<<< HEAD
 export default ConditionAlert;
-=======
-export default ConditionAlert;
->>>>>>> 0dddcf90ae89b1be2397953766d674f09d94dd40

@@ -11,6 +11,7 @@ import { useFoodLogs } from "@/hooks/useFoodLogs";
 import { useRealtimePoints } from "@/hooks/useRealtimePoints";
 import { useUserHealthMetrics } from "@/lib/user-points";
 import { useEffect, useState } from "react";
+import { useAuth } from "@/contexts/AuthContext";
 import { profileAPI } from "@/lib/api";
 import { HydrationTracker } from "./HydrationTracker";
 import AISuggestions from "./AISuggestions";
@@ -60,6 +61,12 @@ export function HealthDashboard() {
   // Get real calculated points and convert to percentage scale for display
   const userPointsData = calculateUserPoints();
   const pointsBreakdown = getPointsBreakdown();
+
+  const { user } = useAuth();
+  const fullName = user?.firstName || "Health Hero";
+  
+  const getCurrentDate = () =>
+    new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
   
   console.log("🔍 HealthDashboard: UserPointsData:", userPointsData);
   console.log("🔍 HealthDashboard: PointsBreakdown:", pointsBreakdown);
@@ -95,7 +102,7 @@ export function HealthDashboard() {
     morning: calculatePeriodScore('morning'),
     afternoon: calculatePeriodScore('afternoon'),
     night: calculatePeriodScore('evening'),
-    daily: convertPointsToPercentage(userPointsData.totalPoints),
+    daily: getDailyScore(),
     weeklyAverage: calculateWeeklyAverage(),
     streak: pointsBreakdown?.streak || userPointsData.streak || 0,
     badges: (userPointsData.badges || []).map(badge => ({

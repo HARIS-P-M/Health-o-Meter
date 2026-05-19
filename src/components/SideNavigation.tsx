@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFoodLogs } from "@/hooks/useFoodLogs";
-import { useUserHealthMetrics } from "@/lib/user-points";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -27,18 +26,13 @@ interface SideNavigationProps {
 
 export function SideNavigation({ activeTab, onTabChange }: SideNavigationProps) {
   const { user, signOut } = useAuth();
-  const { getTodaysFoodLogs } = useFoodLogs();
-  const { calculateUserPoints } = useUserHealthMetrics();
+  const { getTodaysFoodLogs, getDailyScore } = useFoodLogs();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const isMobile = useIsMobile();
   const [isOpen, setIsOpen] = useState(false);
   
-  // Use the same comprehensive calculation as HealthDashboard
-  const userPointsData = calculateUserPoints();
-  const convertPointsToPercentage = (points: number) => {
-    return Math.min(74, Math.max(0, Math.round((points / 150) * 100)));
-  };
-  const dailyScore = convertPointsToPercentage(userPointsData.totalPoints);
+  // Use daily score from actual today's food logs - returns 0 if no logs
+  const dailyScore = getDailyScore();
   
   const todayLogs = getTodaysFoodLogs();
   const firstName = user?.firstName || 'Health Hero';
